@@ -20,7 +20,9 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4.0.4
         with:
-          packages: 'platform-tools;platforms;android-35'
+          packages: |
+            platform-tools
+            platforms;android-35
 
       - uses: gradle/actions/setup-gradle@v3
         with:
