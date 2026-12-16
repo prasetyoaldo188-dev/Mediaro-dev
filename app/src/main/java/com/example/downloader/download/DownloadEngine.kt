@@ -40,6 +40,9 @@ class DownloadEngine(
 
     suspend fun run(taskId: String) {
         val task = dao.getById(taskId) ?: return
+        if (task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.FAILED) {
+            return
+        }
         try {
             downloadFile(task)
         } catch (e: CancellationException) {
@@ -58,6 +61,11 @@ class DownloadEngine(
     suspend fun pause(taskId: String) {
         val task = dao.getById(taskId) ?: return
         dao.update(task.copy(status = DownloadStatus.PAUSED, updatedAt = now()))
+    }
+
+    suspend fun resume(taskId: String) {
+        val task = dao.getById(taskId) ?: return
+        dao.update(task.copy(status = DownloadStatus.PENDING, updatedAt = now()))
     }
 
     suspend fun cancel(taskId: String) {

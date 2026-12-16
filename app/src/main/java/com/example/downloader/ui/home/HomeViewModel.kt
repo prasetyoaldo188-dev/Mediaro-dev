@@ -7,6 +7,7 @@ import com.example.downloader.domain.Platform
 import com.example.downloader.domain.PlatformDetector
 import com.example.downloader.domain.UrlValidationResult
 import com.example.downloader.domain.UrlValidator
+import com.example.downloader.download.DownloadScheduler
 import com.example.downloader.provider.MediaResponse
 import com.example.downloader.provider.ProviderRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +25,8 @@ sealed class HomeUiState {
 }
 
 class HomeViewModel(
-    private val registry: ProviderRegistry
+    private val registry: ProviderRegistry,
+    private val downloadScheduler: DownloadScheduler
 ) : ViewModel() {
 
     private val _url = MutableStateFlow("")
@@ -73,7 +75,14 @@ class HomeViewModel(
                 MediaResponse.Failure(e.message ?: "unexpected error")
             }
             _state.value = when (result) {
-                is MediaResponse.Success -> HomeUiState.Success(result.title, result.items.size)
+                is MediaResponse.Success -> {
+                    val now = System.currentTimeMillis()
+                    result.items.forEachIndexed { idx, item ->
+                        val fileName = "download_${now}_$idx"
+                        downloadScheduler.schedule(item.url, fileName)
+                    }
+                    HomeUiState.Success(result.title, result.items.size)
+                }
                 is MediaResponse.Failure -> HomeUiState.Error(result.reason)
             }
         }
@@ -81,12 +90,13 @@ class HomeViewModel(
 }
 
 class HomeViewModelFactory(
-    private val registry: ProviderRegistry
+    private val registry: ProviderRegistry,
+    private val downloadScheduler: DownloadScheduler
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
-            return HomeViewModel(registry) as T
+            return HomeViewModel(registry, downloadScheduler) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
