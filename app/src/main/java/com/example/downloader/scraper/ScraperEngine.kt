@@ -1,19 +1,27 @@
 package com.example.downloader.scraper
 
 /**
- * Contract for the JS engine that runs scraper bundles.
+ * Kontrak untuk JS engine yang menjalankan bundle scraper.
  *
- * A concrete implementation (QuickJS / Rhino / etc.) comes in a later phase.
+ * Implementasi konkret [RhinoScraperEngine] tersedia di paket ini.
  *
- * Bundles must define a global `scrape(url)` function that takes a URL and
- * returns a JSON string matching the MediaResponse schema:
+ * Bundle harus mendefinisikan fungsi global `scrape(url)` yang menerima URL
+ * dan mengembalikan JSON string sesuai schema MediaResponse:
  *   {"status":"ok", "title":..., "thumbnail":..., "downloads":[...]}
- * or
+ * atau
  *   {"status":"error", "reason":"..."}
  *
- * The engine must expose a global `nativeFetch(url, headersJson)` function that
- * calls [NativeFetch] and returns a JSON string:
- *   {"status":200, "body":"...", "headers":{...}}
+ * Engine wajib menyediakan fungsi global `nativeFetch(url, headers)` yang
+ * memanggil [NativeFetch] dan mengembalikan objek JavaScript:
+ *   { status: number, body: string, headers: { ... } }
+ * Parameter `headers` bersifat opsional (objek JavaScript berisi key-value string).
+ *
+ * Contoh bundle:
+ *   function scrape(url) {
+ *     var resp = nativeFetch("https://api.example.com/data", {});
+ *     var data = JSON.parse(resp.body);
+ *     return JSON.stringify({ status: "ok", title: data.title });
+ *   }
  */
 interface ScraperEngine {
     suspend fun runBundle(bundleJs: String, url: String): String
