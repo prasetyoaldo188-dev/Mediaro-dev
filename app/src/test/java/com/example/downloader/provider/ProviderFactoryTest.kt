@@ -32,4 +32,24 @@ class ProviderFactoryTest {
         assertNotNull(tiktok)
         assertEquals(Platform.TIKTOK, tiktok!!.platform)
     }
+
+    @Test
+    fun createDefault_containsAllNineProviders() {
+        val registry = ProviderFactory.createDefault(fakeLoader, fakeEngine)
+        assertEquals(9, registry.all().size)
+    }
+
+    @Test
+    fun createDefault_eachPlatformHasProvider() {
+        val registry = ProviderFactory.createDefault(fakeLoader, fakeEngine)
+        val platforms = listOf(
+            Platform.TIKTOK, Platform.INSTAGRAM, Platform.YOUTUBE,
+            Platform.FACEBOOK, Platform.TWITTER, Platform.PINTEREST,
+            Platform.REDDIT, Platform.SOUNDCLOUD, Platform.SPOTIFY
+        )
+        for (platform in platforms) {
+            val found = registry.forPlatform(platform, allowFallback = true)
+            assertEquals("Missing provider for $platform", 1, found.size)
+        }
+    }
 }
