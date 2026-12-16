@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Universal Downloader</string>
+    <string name="home_title">Universal Downloader</string>
+    <string name="home_subtitle">Fase 1 selesai. Provider dan download engine menyusul.</string>
+</resources>
