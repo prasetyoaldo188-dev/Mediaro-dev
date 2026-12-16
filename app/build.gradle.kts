@@ -27,6 +27,16 @@ android {
     buildFeatures { compose = true }
 }
 
+configurations.all {
+    resolutionStrategy {
+        force(
+            "androidx.activity:activity:1.9.0",
+            "androidx.activity:activity-ktx:1.9.0",
+            "androidx.activity:activity-compose:1.9.0"
+        )
+    }
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
@@ -35,6 +45,9 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+    implementation("dev.chrisbanes.haze:haze:1.5.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.room:room-runtime:2.6.1")
