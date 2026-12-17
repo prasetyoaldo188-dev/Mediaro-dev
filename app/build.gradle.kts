@@ -38,6 +38,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+    implementation("androidx.startup:startup-runtime:1.1.1")
     implementation("androidx.compose.material:material-icons-core")
     implementation("dev.chrisbanes.haze:haze:1.5.3")
     debugImplementation("androidx.compose.ui:ui-tooling")

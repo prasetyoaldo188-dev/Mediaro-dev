@@ -36,43 +36,47 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            val context = applicationContext
+            val registry = ProviderFactory.createDefault(context)
+            val db = AppDatabase.get(context)
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: throw IllegalStateException("downloads dir unavailable")
+            val engine = DownloadEngine(db.downloadDao(), dir)
+            val workManager = WorkManager.getInstance(context)
+            val scheduler = WorkManagerDownloadScheduler(engine, workManager)
 
-        val context = applicationContext
-        val registry = ProviderFactory.createDefault(context)
-        val db = AppDatabase.get(context)
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?: throw IllegalStateException("downloads dir unavailable")
-        val engine = DownloadEngine(db.downloadDao(), dir)
-        val workManager = WorkManager.getInstance(context)
-        val scheduler = WorkManagerDownloadScheduler(engine, workManager)
+            setContent {
+                UniversalDownloaderTheme {
+                    PermissionRequestEffect()
 
-        setContent {
-            UniversalDownloaderTheme {
-                PermissionRequestEffect()
+                    var currentScreen by remember { mutableStateOf(Screen.Home) }
 
-                var currentScreen by remember { mutableStateOf(Screen.Home) }
-
-                when (currentScreen) {
-                    Screen.Home -> {
-                        val viewModel: HomeViewModel = viewModel(
-                            factory = HomeViewModelFactory(registry, scheduler)
-                        )
-                        HomeScreen(
-                            viewModel = viewModel,
-                            onOpenDownloads = { currentScreen = Screen.Downloads }
-                        )
-                    }
-                    Screen.Downloads -> {
-                        val downloadViewModel: DownloadListViewModel = viewModel(
-                            factory = DownloadListViewModelFactory(db.downloadDao().observeAll())
-                        )
-                        DownloadListScreen(
-                            viewModel = downloadViewModel,
-                            onBack = { currentScreen = Screen.Home }
-                        )
+                    when (currentScreen) {
+                        Screen.Home -> {
+                            val viewModel: HomeViewModel = viewModel(
+                                factory = HomeViewModelFactory(registry, scheduler)
+                            )
+                            HomeScreen(
+                                viewModel = viewModel,
+                                onOpenDownloads = { currentScreen = Screen.Downloads }
+                            )
+                        }
+                        Screen.Downloads -> {
+                            val downloadViewModel: DownloadListViewModel = viewModel(
+                                factory = DownloadListViewModelFactory(db.downloadDao().observeAll())
+                            )
+                            DownloadListScreen(
+                                viewModel = downloadViewModel,
+                                onBack = { currentScreen = Screen.Home }
+                            )
+                        }
                     }
                 }
             }
+        } catch (t: Throwable) {
+            android.util.Log.e("MainActivity", "Startup crash", t)
+            finish()
         }
     }
 
