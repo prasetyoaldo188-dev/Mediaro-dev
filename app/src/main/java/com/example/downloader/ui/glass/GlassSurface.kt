@@ -23,11 +23,12 @@ fun GlassSurface(
 ) {
     val context = LocalContext.current
     val canBlur = remember { canUseHaze(context) }
+    val surfaceColor = MaterialTheme.colorScheme.surface
 
     if (canBlur) {
         Box(
             modifier = modifier.hazeEffect(state = hazeState) {
-                backgroundColor = MaterialTheme.colorScheme.surface
+                backgroundColor = surfaceColor
             }
         ) {
             content()
