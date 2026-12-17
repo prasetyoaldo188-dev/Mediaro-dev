@@ -44,7 +44,10 @@ import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(viewModel: HomeViewModel) {
+fun HomeScreen(
+    viewModel: HomeViewModel,
+    onOpenDownloads: () -> Unit = {}
+) {
     val url by viewModel.url.collectAsState()
     val validation by viewModel.validation.collectAsState()
     val state by viewModel.state.collectAsState()
@@ -54,7 +57,19 @@ fun HomeScreen(viewModel: HomeViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.hazeSource(state = hazeState),
-            topBar = {}
+            topBar = {},
+            floatingActionButton = {
+                androidx.compose.material3.ExtendedFloatingActionButton(
+                    onClick = onOpenDownloads,
+                    icon = {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.List,
+                            contentDescription = "Downloads"
+                        )
+                    },
+                    text = { androidx.compose.material3.Text("Downloads") }
+                )
+            }
         ) { innerPadding ->
             Column(
                 modifier = Modifier
