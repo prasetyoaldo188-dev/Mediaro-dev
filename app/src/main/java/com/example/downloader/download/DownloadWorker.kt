@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import com.example.downloader.data.AppDatabase
 import com.example.downloader.data.DownloadStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
@@ -36,7 +37,8 @@ class DownloadWorker(
         val foregroundId = taskId.hashCode()
         val finalId = taskId.hashCode() + 1_000_000
 
-        val observeJob = launch {
+        val scope = CoroutineScope(coroutineContext)
+        val observeJob = scope.launch {
             dao.observeAll().collect { tasks ->
                 val updated = tasks.find { it.id == taskId } ?: return@collect
                 if (updated.status == DownloadStatus.RUNNING || updated.status == DownloadStatus.PENDING) {
