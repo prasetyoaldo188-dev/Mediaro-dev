@@ -63,7 +63,7 @@ fun HomeScreen(
                     onClick = onOpenDownloads,
                     icon = {
                         androidx.compose.material3.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.List,
+                            imageVector = androidx.compose.material.icons.Icons.Default.Menu,
                             contentDescription = "Downloads"
                         )
                     },
