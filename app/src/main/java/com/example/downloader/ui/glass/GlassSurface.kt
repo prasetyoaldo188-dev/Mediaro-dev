@@ -10,12 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 
-/**
- * Glass surface dengan fallback solid untuk perangkat low-end dan API < 31.
- */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun GlassSurface(
     hazeState: HazeState,
@@ -26,7 +25,11 @@ fun GlassSurface(
     val canBlur = remember { canUseHaze(context) }
 
     if (canBlur) {
-        Box(modifier = modifier.hazeEffect(state = hazeState)) {
+        Box(
+            modifier = modifier.hazeEffect(state = hazeState) {
+                backgroundColor = MaterialTheme.colorScheme.surface
+            }
+        ) {
             content()
         }
     } else {
