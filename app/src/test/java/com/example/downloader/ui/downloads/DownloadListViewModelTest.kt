@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -53,8 +54,10 @@ class DownloadListViewModelTest {
     @Test
     fun tasks_initiallyEmpty() = runTest {
         val vm = DownloadListViewModel(flowOf(emptyList()))
+        val job = launch { vm.tasks.collect {} }
         advanceUntilIdle()
         assertTrue(vm.tasks.value.isEmpty())
+        job.cancel()
     }
 
     @Test
@@ -64,16 +67,19 @@ class DownloadListViewModelTest {
             task("2", DownloadStatus.DONE, 500, 500)
         )
         val vm = DownloadListViewModel(flowOf(tasks))
+        val job = launch { vm.tasks.collect {} }
         advanceUntilIdle()
         assertEquals(2, vm.tasks.value.size)
         assertEquals("1", vm.tasks.value[0].id)
         assertEquals("2", vm.tasks.value[1].id)
+        job.cancel()
     }
 
     @Test
     fun tasks_updatesWhenFlowEmits() = runTest {
         val flow = MutableStateFlow<List<DownloadTask>>(emptyList())
         val vm = DownloadListViewModel(flow)
+        val job = launch { vm.tasks.collect {} }
         advanceUntilIdle()
         assertTrue(vm.tasks.value.isEmpty())
 
@@ -81,5 +87,6 @@ class DownloadListViewModelTest {
         advanceUntilIdle()
         assertEquals(1, vm.tasks.value.size)
         assertEquals(50L, vm.tasks.value[0].bytesDownloaded)
+        job.cancel()
     }
 }
