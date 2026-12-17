@@ -38,6 +38,13 @@ class HomeViewModel(
     private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Idle)
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
+    private val _selectedPlatform = MutableStateFlow<Platform?>(null)
+    val selectedPlatform: StateFlow<Platform?> = _selectedPlatform.asStateFlow()
+
+    fun onPlatformSelect(platform: Platform) {
+        _selectedPlatform.value = platform
+    }
+
     fun onUrlChange(newUrl: String) {
         _url.value = newUrl
         val result = UrlValidator.validate(newUrl)
@@ -46,6 +53,9 @@ class HomeViewModel(
             newUrl.isBlank() -> HomeUiState.Idle
             result is UrlValidationResult.Valid -> {
                 val platform = PlatformDetector.detect(newUrl)
+                if (_selectedPlatform.value == null || _selectedPlatform.value == Platform.UNKNOWN) {
+                    _selectedPlatform.value = platform
+                }
                 HomeUiState.UrlEntered(newUrl, platform)
             }
             result is UrlValidationResult.Invalid -> HomeUiState.InvalidUrl(result.reason)
@@ -56,17 +66,18 @@ class HomeViewModel(
     fun onDownloadClick() {
         val currentState = _state.value
         if (currentState !is HomeUiState.UrlEntered) return
-        if (currentState.platform == Platform.UNKNOWN) {
+        val platform = _selectedPlatform.value?.takeIf { it != Platform.UNKNOWN } ?: currentState.platform
+        if (platform == Platform.UNKNOWN) {
             _state.value = HomeUiState.Error("platform not supported")
             return
         }
 
         viewModelScope.launch {
             _state.value = HomeUiState.Loading
-            val providers = registry.forPlatform(currentState.platform, allowFallback = false)
+            val providers = registry.forPlatform(platform, allowFallback = false)
             val provider = providers.firstOrNull()
             if (provider == null) {
-                _state.value = HomeUiState.Error("no provider for ${currentState.platform}")
+                _state.value = HomeUiState.Error("no provider for $platform")
                 return@launch
             }
             val result = try {

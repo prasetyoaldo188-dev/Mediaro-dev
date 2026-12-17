@@ -1,20 +1,51 @@
 function scrape(url) {
-  var jsonUrl = url;
+  var UA = 'Mozilla/5.0 (Linux; Android 14) UniversalDownloader/1.0';
+  var target = url;
+  var resp;
+
+  if (target.indexOf('/s/') !== -1) {
+    resp = nativeFetch(target, {'User-Agent': UA});
+    if (resp.status === 200 && resp.body) {
+      var canonicalMatch = resp.body.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i);
+      if (!canonicalMatch) {
+        canonicalMatch = resp.body.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i);
+      }
+      if (canonicalMatch && canonicalMatch[1]) {
+        target = canonicalMatch[1];
+      }
+    }
+  }
+
+  var jsonUrl = target;
   if (jsonUrl.indexOf('.json') === -1) {
     jsonUrl = jsonUrl.replace(/\/$/, '') + '.json';
   }
 
-  var resp = nativeFetch(jsonUrl, {
-    'User-Agent': 'Mozilla/5.0 (Linux; Android 14) UniversalDownloader/1.0'
+  resp = nativeFetch(jsonUrl, {
+    'User-Agent': UA,
+    'Accept': 'application/json'
   });
 
   if (resp.status !== 200) {
     return JSON.stringify({status: 'error', reason: 'HTTP ' + resp.status});
   }
 
+  var trimmed = (resp.body || '').replace(/^\s+/, '');
+  if (trimmed.indexOf('<') === 0) {
+    return JSON.stringify({status: 'error', reason: 'Reddit returned HTML instead of JSON. Use full post URL.'});
+  }
+
   try {
     var data = JSON.parse(resp.body);
+    if (!data || !data[0] || !data[0].data || !data[0].data.children || !data[0].data.children[0]) {
+      return JSON.stringify({status: 'error', reason: 'Invalid Reddit JSON structure'});
+    }
     var post = data[0].data.children[0].data;
+
+    if ((!post.media && !post.url) && post.crosspost_parent_list && post.crosspost_parent_list.length > 0) {
+      post = post.crosspost_parent_list[0];
+    }
+
     var items = [];
 
     if (post.post_hint === 'image' && post.url) {

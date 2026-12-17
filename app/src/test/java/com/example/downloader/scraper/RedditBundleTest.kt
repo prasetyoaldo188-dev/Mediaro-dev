@@ -201,4 +201,72 @@ class RedditBundleTest {
         assertEquals("error", json.get("status").asString)
         assertTrue(json.get("reason").asString.contains("no media"))
     }
+
+    private class QueueFetch(
+        private val responses: List<FetchResult>
+    ) : NativeFetch {
+        var callCount = 0
+        override suspend fun get(url: String, headers: Map<String, String>): FetchResult {
+            val idx = callCount.coerceAtMost(responses.lastIndex)
+            callCount++
+            return responses[idx]
+        }
+        override suspend fun post(url: String, body: String, headers: Map<String, String>): FetchResult =
+            get(url, headers)
+    }
+
+    @Test
+    fun shortlink_sFollowsCanonicalAndFetchesJson() = runTest {
+        val htmlWithCanonical = """
+            <html><head>
+            <link rel="canonical" href="https://www.reddit.com/r/test/comments/abc123/my_post/" />
+            </head><body></body></html>
+        """.trimIndent()
+
+        val jsonBody = """
+            [
+              {
+                "data": {
+                  "children": [
+                    {
+                      "data": {
+                        "title": "Shortlink Post",
+                        "url": "https://i.redd.it/short.jpg",
+                        "post_hint": "image",
+                        "is_video": false,
+                        "is_gallery": false
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+        """.trimIndent()
+
+        val fetch = QueueFetch(
+            listOf(
+                FetchResult(200, htmlWithCanonical, emptyMap()),
+                FetchResult(200, jsonBody, emptyMap())
+            )
+        )
+        val engine = RhinoScraperEngine(fetch)
+        val result = engine.runBundle(bundle, "https://www.reddit.com/r/test/s/xyz123")
+
+        val json = JsonParser.parseString(result).asJsonObject
+        assertEquals("ok", json.get("status").asString)
+        assertEquals("Shortlink Post", json.get("title").asString)
+        assertEquals(2, fetch.callCount)
+    }
+
+    @Test
+    fun htmlResponseInsteadOfJson_returnsFriendlyError() = runTest {
+        val htmlBody = "<!DOCTYPE html><html><body>Blocked</body></html>"
+        val fetch = FakeNativeFetch(FetchResult(200, htmlBody, emptyMap()))
+        val engine = RhinoScraperEngine(fetch)
+        val result = engine.runBundle(bundle, "https://www.reddit.com/r/test/comments/xyz")
+
+        val json = JsonParser.parseString(result).asJsonObject
+        assertEquals("error", json.get("status").asString)
+        assertTrue(json.get("reason").asString.contains("HTML"))
+    }
 }

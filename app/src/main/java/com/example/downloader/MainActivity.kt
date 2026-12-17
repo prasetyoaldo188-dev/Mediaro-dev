@@ -9,12 +9,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkManager
@@ -25,12 +31,13 @@ import com.example.downloader.provider.ProviderFactory
 import com.example.downloader.ui.downloads.DownloadListScreen
 import com.example.downloader.ui.downloads.DownloadListViewModel
 import com.example.downloader.ui.downloads.DownloadListViewModelFactory
+import com.example.downloader.ui.components.FloatingNavBar
+import com.example.downloader.ui.components.NavTab
 import com.example.downloader.ui.home.HomeScreen
 import com.example.downloader.ui.home.HomeViewModel
 import com.example.downloader.ui.home.HomeViewModelFactory
 import com.example.downloader.ui.theme.UniversalDownloaderTheme
-
-private enum class Screen { Home, Downloads }
+import dev.chrisbanes.haze.HazeState
 
 class MainActivity : ComponentActivity() {
 
@@ -50,27 +57,38 @@ class MainActivity : ComponentActivity() {
                 UniversalDownloaderTheme {
                     PermissionRequestEffect()
 
-                    var currentScreen by remember { mutableStateOf(Screen.Home) }
+                    val hazeState = remember { HazeState() }
+                    var currentTab by remember { mutableStateOf(NavTab.Home) }
 
-                    when (currentScreen) {
-                        Screen.Home -> {
-                            val viewModel: HomeViewModel = viewModel(
-                                factory = HomeViewModelFactory(registry, scheduler)
-                            )
-                            HomeScreen(
-                                viewModel = viewModel,
-                                onOpenDownloads = { currentScreen = Screen.Downloads }
-                            )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        when (currentTab) {
+                            NavTab.Home -> {
+                                val viewModel: HomeViewModel = viewModel(
+                                    factory = HomeViewModelFactory(registry, scheduler)
+                                )
+                                HomeScreen(
+                                    viewModel = viewModel,
+                                    hazeState = hazeState
+                                )
+                            }
+                            NavTab.Downloads -> {
+                                val downloadViewModel: DownloadListViewModel = viewModel(
+                                    factory = DownloadListViewModelFactory(db.downloadDao().observeAll())
+                                )
+                                DownloadListScreen(
+                                    viewModel = downloadViewModel,
+                                    hazeState = hazeState
+                                )
+                            }
                         }
-                        Screen.Downloads -> {
-                            val downloadViewModel: DownloadListViewModel = viewModel(
-                                factory = DownloadListViewModelFactory(db.downloadDao().observeAll())
-                            )
-                            DownloadListScreen(
-                                viewModel = downloadViewModel,
-                                onBack = { currentScreen = Screen.Home }
-                            )
-                        }
+                        FloatingNavBar(
+                            current = currentTab,
+                            onSelect = { currentTab = it },
+                            hazeState = hazeState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 24.dp)
+                        )
                     }
                 }
             }

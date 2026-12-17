@@ -139,4 +139,37 @@ class HomeViewModelTest {
         assertEquals("not implemented", (state as HomeUiState.Error).reason)
         assertEquals(0, scheduler.scheduledUrls.size)
     }
+
+    @Test
+    fun onPlatformSelect_setsSelectedPlatform() = runTest {
+        val vm = HomeViewModel(emptyRegistry(), FakeScheduler())
+        vm.onPlatformSelect(Platform.REDDIT)
+        assertEquals(Platform.REDDIT, vm.selectedPlatform.value)
+    }
+
+    @Test
+    fun onDownloadClick_usesSelectedPlatformWhenSet() = runTest {
+        val scheduler = FakeScheduler()
+        val provider = FakeProvider(
+            id = "reddit_v1",
+            platform = Platform.REDDIT,
+            isAutoFallbackAllowed = false,
+            response = MediaResponse.Success(
+                title = "Reddit Post",
+                thumbnailUrl = null,
+                items = listOf(
+                    MediaItem("https://x/img.jpg", MediaType.IMAGE, "hd", "image/jpeg")
+                )
+            )
+        )
+        val vm = HomeViewModel(registryWith(provider), scheduler)
+        vm.onPlatformSelect(Platform.REDDIT)
+        vm.onUrlChange("https://www.reddit.com/r/test/comments/abc")
+        vm.onDownloadClick()
+        advanceUntilIdle()
+        val state = vm.state.value
+        assertTrue(state is HomeUiState.Success)
+        assertEquals("Reddit Post", (state as HomeUiState.Success).title)
+        assertEquals(1, scheduler.scheduledUrls.size)
+    }
 }

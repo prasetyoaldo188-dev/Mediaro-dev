@@ -1,18 +1,28 @@
 package com.example.downloader.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -23,118 +33,183 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.downloader.domain.Platform
 import com.example.downloader.domain.UrlValidationResult
 import com.example.downloader.ui.glass.GlassSurface
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class PlatformInfo(
+    val platform: Platform,
+    val label: String,
+    val badge: String,
+    val color: Color
+)
+
+private val PLATFORMS = listOf(
+    PlatformInfo(Platform.TIKTOK, "TikTok", "TT", Color(0xFF00F2EA)),
+    PlatformInfo(Platform.INSTAGRAM, "Instagram", "IG", Color(0xFFE1306C)),
+    PlatformInfo(Platform.YOUTUBE, "YouTube", "YT", Color(0xFFFF0000)),
+    PlatformInfo(Platform.FACEBOOK, "Facebook", "FB", Color(0xFF1877F2)),
+    PlatformInfo(Platform.TWITTER, "X / Twitter", "X", Color(0xFF1DA1F2)),
+    PlatformInfo(Platform.PINTEREST, "Pinterest", "Pin", Color(0xFFE60023)),
+    PlatformInfo(Platform.REDDIT, "Reddit", "Rdt", Color(0xFFFF4500)),
+    PlatformInfo(Platform.SOUNDCLOUD, "SoundCloud", "SC", Color(0xFFFF5500)),
+    PlatformInfo(Platform.SPOTIFY, "Spotify", "Sp", Color(0xFF1DB954))
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onOpenDownloads: () -> Unit = {}
+    hazeState: HazeState,
+    bottomContentPadding: PaddingValues = PaddingValues(96.dp)
 ) {
     val url by viewModel.url.collectAsState()
     val validation by viewModel.validation.collectAsState()
     val state by viewModel.state.collectAsState()
-
-    val hazeState = remember { HazeState() }
+    val selectedPlatform by viewModel.selectedPlatform.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = Modifier.hazeSource(state = hazeState),
-            topBar = {},
-            floatingActionButton = {
-                androidx.compose.material3.ExtendedFloatingActionButton(
-                    onClick = onOpenDownloads,
-                    icon = {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Downloads"
-                        )
-                    },
-                    text = { androidx.compose.material3.Text("Downloads") }
-                )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Spacer(modifier = Modifier.height(64.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = bottomContentPadding.calculateBottomPadding())
+        ) {
+            Spacer(modifier = Modifier.height(96.dp))
 
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = viewModel::onUrlChange,
-                    label = { Text("Paste URL") },
-                    placeholder = { Text("https://...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    isError = validation is UrlValidationResult.Invalid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    text = "Pilih Platform",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Pilih platform lalu tempel link di bawah",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
 
-                when (val s = state) {
-                    is HomeUiState.UrlEntered -> PlatformChip(s.platform)
-                    is HomeUiState.InvalidUrl -> Text(
-                        text = "URL tidak valid: ${s.reason}",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    else -> Unit
+                PLATFORMS.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { info ->
+                            PlatformCard(
+                                info = info,
+                                selected = selectedPlatform == info.platform,
+                                onClick = { viewModel.onPlatformSelect(info.platform) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
+            }
 
-                Button(
-                    onClick = viewModel::onDownloadClick,
-                    enabled = state is HomeUiState.UrlEntered,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (state is HomeUiState.Loading) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Tempel Link",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = { viewModel.onUrlChange(it) },
+                        label = { Text("URL") },
+                        placeholder = { Text("https://...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        isError = validation is UrlValidationResult.Invalid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    )
+
+                    val activePlatform = selectedPlatform ?: Platform.UNKNOWN
+                    if (url.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                validation is UrlValidationResult.Invalid -> "URL tidak valid: ${(validation as UrlValidationResult.Invalid).reason}"
+                                activePlatform == Platform.UNKNOWN -> "Platform belum terdeteksi"
+                                else -> "Platform: ${activePlatform.name.lowercase()}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (validation is UrlValidationResult.Invalid) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { viewModel.onDownloadClick() },
+                        enabled = state is HomeUiState.UrlEntered &&
+                            (selectedPlatform != null || (state as? HomeUiState.UrlEntered)?.platform != Platform.UNKNOWN) &&
+                            state !is HomeUiState.Loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        if (state is HomeUiState.Loading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Loading...",
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        } else {
+                            Text("Download")
                         }
-                    } else {
-                        Text("Download")
                     }
                 }
+            }
 
+            AnimatedVisibility(
+                visible = state is HomeUiState.Error || state is HomeUiState.Success,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
                 ResultCard(state)
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
 
         GlassSurface(
@@ -144,7 +219,7 @@ fun HomeScreen(
                 .align(Alignment.TopCenter)
         ) {
             TopAppBar(
-                title = { Text("Universal Downloader") },
+                title = { Text("Universal Downloader", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )
@@ -154,24 +229,57 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PlatformChip(platform: Platform) {
-    val label = if (platform == Platform.UNKNOWN) {
-        "Platform: unknown"
-    } else {
-        "Platform: ${platform.name.lowercase()}"
-    }
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
+private fun PlatformCard(
+    info: PlatformInfo,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(200),
+        label = "border"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(200),
+        label = "bg"
+    )
+
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = bgColor,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor)
     ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
-        )
+        Column(
+            modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(info.color.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = info.badge,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = info.color
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = info.label,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
+        }
     }
 }
 
@@ -179,7 +287,9 @@ private fun PlatformChip(platform: Platform) {
 private fun ResultCard(state: HomeUiState) {
     when (state) {
         is HomeUiState.Error -> Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer
@@ -200,7 +310,9 @@ private fun ResultCard(state: HomeUiState) {
             }
         }
         is HomeUiState.Success -> Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -219,17 +331,6 @@ private fun ResultCard(state: HomeUiState) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
-        }
-        is HomeUiState.Idle -> Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(
-                text = "No downloads yet. Paste a URL above.",
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         else -> Unit
     }
