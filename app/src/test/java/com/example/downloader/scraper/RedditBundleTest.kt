@@ -269,4 +269,86 @@ class RedditBundleTest {
         assertEquals("error", json.get("status").asString)
         assertTrue(json.get("reason").asString.contains("HTML"))
     }
+
+    @Test
+    fun shortlink_usesFinalUrlAfterRedirect() = runTest {
+        val jsonBody = """
+            [
+              {
+                "data": {
+                  "children": [
+                    {
+                      "data": {
+                        "title": "Redirect Resolved Post",
+                        "url": "https://i.redd.it/final.jpg",
+                        "post_hint": "image",
+                        "is_video": false,
+                        "is_gallery": false
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+        """.trimIndent()
+
+        val fetch = QueueFetch(
+            listOf(
+                FetchResult(
+                    status = 200,
+                    body = "<html>some html</html>",
+                    headers = emptyMap(),
+                    finalUrl = "https://www.reddit.com/r/test/comments/abc123/final/"
+                ),
+                FetchResult(
+                    status = 200,
+                    body = jsonBody,
+                    headers = emptyMap(),
+                    finalUrl = "https://www.reddit.com/r/test/comments/abc123/final/.json"
+                )
+            )
+        )
+        val engine = RhinoScraperEngine(fetch)
+        val result = engine.runBundle(bundle, "https://www.reddit.com/r/test/s/xyz")
+
+        val json = JsonParser.parseString(result).asJsonObject
+        assertEquals("ok", json.get("status").asString)
+        assertEquals("Redirect Resolved Post", json.get("title").asString)
+    }
+
+    @Test
+    fun shortlink_fallsBackToDirectJson() = runTest {
+        val jsonBody = """
+            [
+              {
+                "data": {
+                  "children": [
+                    {
+                      "data": {
+                        "title": "Direct JSON Works",
+                        "url": "https://i.redd.it/direct.jpg",
+                        "post_hint": "image",
+                        "is_video": false,
+                        "is_gallery": false
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+        """.trimIndent()
+
+        val fetch = QueueFetch(
+            listOf(
+                FetchResult(200, "<html>no canonical</html>", emptyMap(), ""),
+                FetchResult(404, "", emptyMap(), ""),
+                FetchResult(200, jsonBody, emptyMap(), "")
+            )
+        )
+        val engine = RhinoScraperEngine(fetch)
+        val result = engine.runBundle(bundle, "https://www.reddit.com/r/test/s/xyz")
+
+        val json = JsonParser.parseString(result).asJsonObject
+        assertEquals("ok", json.get("status").asString)
+    }
 }

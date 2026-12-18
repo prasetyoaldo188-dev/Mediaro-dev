@@ -1,10 +1,9 @@
-package com.example.downloader.ui.home
+package com.example.downloader.ui.platform
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.downloader.domain.Platform
-import com.example.downloader.domain.PlatformDetector
 import com.example.downloader.domain.UrlValidationResult
 import com.example.downloader.domain.UrlValidator
 import com.example.downloader.download.DownloadScheduler
@@ -15,16 +14,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-sealed class HomeUiState {
-    data object Idle : HomeUiState()
-    data class UrlEntered(val url: String, val platform: Platform) : HomeUiState()
-    data class InvalidUrl(val reason: String) : HomeUiState()
-    data object Loading : HomeUiState()
-    data class Error(val reason: String) : HomeUiState()
-    data class Success(val title: String, val itemCount: Int) : HomeUiState()
+sealed class PlatformUiState {
+    data object Idle : PlatformUiState()
+    data class UrlEntered(val url: String) : PlatformUiState()
+    data class InvalidUrl(val reason: String) : PlatformUiState()
+    data object Loading : PlatformUiState()
+    data class Error(val reason: String) : PlatformUiState()
+    data class Success(val title: String, val itemCount: Int) : PlatformUiState()
 }
 
-class HomeViewModel(
+class PlatformViewModel(
+    private val platform: Platform,
     private val registry: ProviderRegistry,
     private val downloadScheduler: DownloadScheduler
 ) : ViewModel() {
@@ -35,49 +35,31 @@ class HomeViewModel(
     private val _validation = MutableStateFlow<UrlValidationResult?>(null)
     val validation: StateFlow<UrlValidationResult?> = _validation.asStateFlow()
 
-    private val _state = MutableStateFlow<HomeUiState>(HomeUiState.Idle)
-    val state: StateFlow<HomeUiState> = _state.asStateFlow()
-
-    private val _selectedPlatform = MutableStateFlow<Platform?>(null)
-    val selectedPlatform: StateFlow<Platform?> = _selectedPlatform.asStateFlow()
-
-    fun onPlatformSelect(platform: Platform) {
-        _selectedPlatform.value = platform
-    }
+    private val _state = MutableStateFlow<PlatformUiState>(PlatformUiState.Idle)
+    val state: StateFlow<PlatformUiState> = _state.asStateFlow()
 
     fun onUrlChange(newUrl: String) {
         _url.value = newUrl
         val result = UrlValidator.validate(newUrl)
         _validation.value = result
         _state.value = when {
-            newUrl.isBlank() -> HomeUiState.Idle
-            result is UrlValidationResult.Valid -> {
-                val platform = PlatformDetector.detect(newUrl)
-                if (_selectedPlatform.value == null || _selectedPlatform.value == Platform.UNKNOWN) {
-                    _selectedPlatform.value = platform
-                }
-                HomeUiState.UrlEntered(newUrl, platform)
-            }
-            result is UrlValidationResult.Invalid -> HomeUiState.InvalidUrl(result.reason)
-            else -> HomeUiState.Idle
+            newUrl.isBlank() -> PlatformUiState.Idle
+            result is UrlValidationResult.Valid -> PlatformUiState.UrlEntered(newUrl)
+            result is UrlValidationResult.Invalid -> PlatformUiState.InvalidUrl(result.reason)
+            else -> PlatformUiState.Idle
         }
     }
 
     fun onDownloadClick() {
         val currentState = _state.value
-        if (currentState !is HomeUiState.UrlEntered) return
-        val platform = _selectedPlatform.value?.takeIf { it != Platform.UNKNOWN } ?: currentState.platform
-        if (platform == Platform.UNKNOWN) {
-            _state.value = HomeUiState.Error("platform not supported")
-            return
-        }
+        if (currentState !is PlatformUiState.UrlEntered) return
 
         viewModelScope.launch {
-            _state.value = HomeUiState.Loading
+            _state.value = PlatformUiState.Loading
             val providers = registry.forPlatform(platform, allowFallback = false)
             val provider = providers.firstOrNull()
             if (provider == null) {
-                _state.value = HomeUiState.Error("no provider for $platform")
+                _state.value = PlatformUiState.Error("no provider for $platform")
                 return@launch
             }
             val result = try {
@@ -92,22 +74,23 @@ class HomeViewModel(
                         val fileName = "download_${now}_$idx"
                         downloadScheduler.schedule(item.url, fileName)
                     }
-                    HomeUiState.Success(result.title, result.items.size)
+                    PlatformUiState.Success(result.title, result.items.size)
                 }
-                is MediaResponse.Failure -> HomeUiState.Error(result.reason)
+                is MediaResponse.Failure -> PlatformUiState.Error(result.reason)
             }
         }
     }
 }
 
-class HomeViewModelFactory(
+class PlatformViewModelFactory(
+    private val platform: Platform,
     private val registry: ProviderRegistry,
     private val downloadScheduler: DownloadScheduler
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
-            return HomeViewModel(registry, downloadScheduler) as T
+        if (modelClass.isAssignableFrom(PlatformViewModel::class.java)) {
+            return PlatformViewModel(platform, registry, downloadScheduler) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

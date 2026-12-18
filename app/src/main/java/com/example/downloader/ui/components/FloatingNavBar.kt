@@ -38,6 +38,7 @@ fun FloatingNavBar(
 ) {
     GlassSurface(
         hazeState = hazeState,
+        shape = RoundedCornerShape(32.dp),
         modifier = modifier
     ) {
         Row(

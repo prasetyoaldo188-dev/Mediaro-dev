@@ -46,7 +46,8 @@ class OkHttpNativeFetch(
             return FetchResult(
                 status = response.code,
                 body = response.body?.string() ?: "",
-                headers = response.headers.toMap()
+                headers = response.headers.toMap(),
+                finalUrl = response.request.url.toString()
             )
         }
     }

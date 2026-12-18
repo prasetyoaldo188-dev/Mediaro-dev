@@ -60,6 +60,7 @@ class RhinoScraperEngine(
                     ScriptableObject.putProperty(headersObj, k, v)
                 }
                 ScriptableObject.putProperty(obj, "headers", headersObj)
+                ScriptableObject.putProperty(obj, "finalUrl", result.finalUrl)
 
                 return obj
             }

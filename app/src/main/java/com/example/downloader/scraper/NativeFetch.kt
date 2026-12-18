@@ -3,7 +3,8 @@ package com.example.downloader.scraper
 data class FetchResult(
     val status: Int,
     val body: String,
-    val headers: Map<String, String>
+    val headers: Map<String, String>,
+    val finalUrl: String = ""
 )
 
 interface NativeFetch {

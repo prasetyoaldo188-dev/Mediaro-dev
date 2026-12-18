@@ -9,6 +9,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
@@ -19,6 +22,7 @@ import dev.chrisbanes.haze.hazeEffect
 fun GlassSurface(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -27,16 +31,19 @@ fun GlassSurface(
 
     if (canBlur) {
         Box(
-            modifier = modifier.hazeEffect(state = hazeState) {
-                backgroundColor = surfaceColor
-            }
+            modifier = modifier
+                .clip(shape)
+                .hazeEffect(state = hazeState) {
+                    backgroundColor = surfaceColor.copy(alpha = 0.6f)
+                }
         ) {
             content()
         }
     } else {
         Surface(
             modifier = modifier,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+            shape = shape,
+            color = surfaceColor.copy(alpha = 0.85f)
         ) {
             content()
         }
