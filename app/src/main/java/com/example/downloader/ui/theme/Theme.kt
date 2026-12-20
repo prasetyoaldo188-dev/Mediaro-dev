@@ -1,61 +1,102 @@
 package com.example.downloader.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF00695C),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF80CBC4),
-    onPrimaryContainer = Color(0xFF00251A),
-    secondary = Color(0xFFFF8F00),
-    onSecondary = Color(0xFF000000),
-    secondaryContainer = Color(0xFFFFE0B2),
-    onSecondaryContainer = Color(0xFF2B1700),
-    surface = Color(0xFFFAF8F5),
-    onSurface = Color(0xFF1C1B1A),
-    surfaceVariant = Color(0xFFEFECE6),
-    onSurfaceVariant = Color(0xFF49454F),
-    background = Color(0xFFFAF8F5),
-    onBackground = Color(0xFF1C1B1A),
-    error = Color(0xFFB3261E),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD4),
-    onErrorContainer = Color(0xFF3B0907)
-)
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF4DB6AC),
-    onPrimary = Color(0xFF00332C),
-    primaryContainer = Color(0xFF00504A),
-    onPrimaryContainer = Color(0xFF80CBC4),
-    secondary = Color(0xFFFFB300),
-    onSecondary = Color(0xFF2B1700),
-    secondaryContainer = Color(0xFF5C3F00),
-    onSecondaryContainer = Color(0xFFFFE0B2),
-    surface = Color(0xFF1A1A17),
-    onSurface = Color(0xFFE6E2DC),
-    surfaceVariant = Color(0xFF262623),
-    onSurfaceVariant = Color(0xFFCAC5BD),
-    background = Color(0xFF121210),
-    onBackground = Color(0xFFE6E2DC),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410),
-    errorContainer = Color(0xFF8C1D18),
-    onErrorContainer = Color(0xFFFFDAD4)
+    primary = Color(0xFF63D9C7),
+    onPrimary = Color(0xFF152725),
+    primaryContainer = Color(0xFF1C3B36),
+    onPrimaryContainer = Color(0xFF8BE5D7),
+    secondary = Color(0xFF89BDFA),
+    onSecondary = Color(0xFF152432),
+    secondaryContainer = Color(0xFF23303F),
+    onSecondaryContainer = Color(0xFFB9D7FB),
+    tertiary = Color(0xFF78D7B8),
+    onTertiary = Color(0xFF10231D),
+    background = Color(0xFF191C20),
+    onBackground = Color(0xFFF2F4F6),
+    surface = Color(0xFF272C32),
+    onSurface = Color(0xFFF2F4F6),
+    surfaceVariant = Color(0xFF353C43),
+    onSurfaceVariant = Color(0xFFB9C0C7),
+    error = Color(0xFFD99191),
+    onError = Color(0xFF2B1414),
+    errorContainer = Color(0xFF3D1F1F),
+    onErrorContainer = Color(0xFFEBB7B7),
+    outline = Color(0x24E7EFF2),
+    outlineVariant = Color(0x24E7EFF2),
+    scrim = Color(0xCC000000)
+)
+
+private val AppTypography = Typography(
+    headlineLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-1.12).sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.44).sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 22.sp,
+        lineHeight = 28.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 19.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 18.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 15.sp
+    )
 )
 
 @Composable
 fun UniversalDownloaderTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = DarkColors,
+        typography = AppTypography,
         content = content
     )
 }

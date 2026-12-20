@@ -25,7 +25,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkManager
 import com.example.downloader.data.AppDatabase
-import com.example.downloader.domain.Platform
 import com.example.downloader.download.DownloadEngine
 import com.example.downloader.download.WorkManagerDownloadScheduler
 import com.example.downloader.provider.ProviderFactory
@@ -34,17 +33,21 @@ import com.example.downloader.ui.components.NavTab
 import com.example.downloader.ui.downloads.DownloadListScreen
 import com.example.downloader.ui.downloads.DownloadListViewModel
 import com.example.downloader.ui.downloads.DownloadListViewModelFactory
+import com.example.downloader.ui.gallery.GalleryScreen
 import com.example.downloader.ui.home.HomeScreen
-import com.example.downloader.ui.platform.PlatformScreen
-import com.example.downloader.ui.platform.PlatformViewModel
-import com.example.downloader.ui.platform.PlatformViewModelFactory
+import com.example.downloader.ui.home.HomeViewModel
+import com.example.downloader.ui.home.HomeViewModelFactory
+import com.example.downloader.ui.platforms.PlatformsScreen
+import com.example.downloader.ui.settings.SettingsScreen
 import com.example.downloader.ui.theme.UniversalDownloaderTheme
 import dev.chrisbanes.haze.HazeState
 
 sealed class AppScreen {
     data object Home : AppScreen()
-    data class PlatformDetail(val platform: Platform) : AppScreen()
+    data object Gallery : AppScreen()
     data object Downloads : AppScreen()
+    data object Settings : AppScreen()
+    data object PlatformsAll : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -68,36 +71,47 @@ class MainActivity : ComponentActivity() {
                     val hazeState = remember { HazeState() }
                     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
 
+                    val homeViewModel: HomeViewModel = viewModel(
+                        factory = HomeViewModelFactory(
+                            registry = registry,
+                            downloadScheduler = scheduler,
+                            downloadDao = db.downloadDao()
+                        )
+                    )
+                    val downloadViewModel: DownloadListViewModel = viewModel(
+                        factory = DownloadListViewModelFactory(db.downloadDao().observeAll())
+                    )
+
                     Box(modifier = Modifier.fillMaxSize()) {
-                        when (val screen = currentScreen) {
+                        when (currentScreen) {
                             AppScreen.Home -> {
                                 HomeScreen(
+                                    viewModel = homeViewModel,
                                     hazeState = hazeState,
-                                    onPlatformSelected = { platform ->
-                                        currentScreen = AppScreen.PlatformDetail(platform)
-                                    }
+                                    onNavigateToPlatforms = { currentScreen = AppScreen.PlatformsAll },
+                                    onNavigateToDownloads = { currentScreen = AppScreen.Downloads },
+                                    onNavigateToSettings = { currentScreen = AppScreen.Settings }
                                 )
                             }
-                            is AppScreen.PlatformDetail -> {
-                                val vm: PlatformViewModel = viewModel(
-                                    key = "platform_${screen.platform.name}",
-                                    factory = PlatformViewModelFactory(
-                                        screen.platform, registry, scheduler
-                                    )
-                                )
-                                PlatformScreen(
-                                    platform = screen.platform,
-                                    viewModel = vm,
-                                    hazeState = hazeState,
-                                    onBack = { currentScreen = AppScreen.Home }
-                                )
+                            AppScreen.Gallery -> {
+                                GalleryScreen()
                             }
                             AppScreen.Downloads -> {
-                                val downloadViewModel: DownloadListViewModel = viewModel(
-                                    factory = DownloadListViewModelFactory(db.downloadDao().observeAll())
-                                )
                                 DownloadListScreen(
                                     viewModel = downloadViewModel,
+                                    hazeState = hazeState
+                                )
+                            }
+                            AppScreen.Settings -> {
+                                SettingsScreen()
+                            }
+                            AppScreen.PlatformsAll -> {
+                                PlatformsScreen(
+                                    onBack = { currentScreen = AppScreen.Home },
+                                    onPlatformSelected = { platform ->
+                                        homeViewModel.onPlatformSelect(platform)
+                                        currentScreen = AppScreen.Home
+                                    },
                                     hazeState = hazeState
                                 )
                             }
@@ -105,20 +119,23 @@ class MainActivity : ComponentActivity() {
 
                         FloatingNavBar(
                             current = when (currentScreen) {
-                                AppScreen.Home -> NavTab.Home
+                                AppScreen.Home, AppScreen.PlatformsAll -> NavTab.Home
+                                AppScreen.Gallery -> NavTab.Gallery
                                 AppScreen.Downloads -> NavTab.Downloads
-                                else -> NavTab.Home
+                                AppScreen.Settings -> NavTab.Settings
                             },
                             onSelect = { tab ->
                                 currentScreen = when (tab) {
                                     NavTab.Home -> AppScreen.Home
+                                    NavTab.Gallery -> AppScreen.Gallery
                                     NavTab.Downloads -> AppScreen.Downloads
+                                    NavTab.Settings -> AppScreen.Settings
                                 }
                             },
                             hazeState = hazeState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 24.dp)
+                                .padding(start = 10.dp, end = 10.dp, bottom = 24.dp)
                         )
                     }
                 }
