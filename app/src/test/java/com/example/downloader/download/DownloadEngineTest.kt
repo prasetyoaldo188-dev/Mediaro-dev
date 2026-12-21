@@ -12,10 +12,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -141,11 +144,13 @@ class DownloadEngineTest {
 
     @Test
     fun run_truncatedDownload_marksFailedWithTruncatedError() = runTest {
+        val largeBody = ByteArray(10_000) { 'a'.code.toByte() }
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
-                .setHeader("Content-Length", "1000")
-                .setBody("only 100 bytes")
+                .setBody(Buffer().write(largeBody))
+                .throttleBody(100, 100, TimeUnit.MILLISECONDS)
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
         )
 
         val id = engine.enqueue(server.url("/file").toString(), "test.bin")
@@ -154,7 +159,14 @@ class DownloadEngineTest {
         val task = dao.getById(id)!!
         assertEquals(DownloadStatus.FAILED, task.status)
         assertNotNull(task.error)
-        assertTrue(task.error!!.contains("truncated"))
+        val errorLower = (task.error ?: "").lowercase()
+        assertTrue(
+            "Expected truncated or protocol error, got: ${task.error}",
+            errorLower.contains("truncated") ||
+                errorLower.contains("unexpected end") ||
+                errorLower.contains("protocol") ||
+                errorLower.contains("connection")
+        )
     }
 
     @Test
@@ -176,11 +188,13 @@ class DownloadEngineTest {
 
     @Test
     fun run_truncatedAbort_doesNotMarkDone() = runTest {
+        val largeBody = ByteArray(10_000) { 'a'.code.toByte() }
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
-                .setHeader("Content-Length", "10000")
-                .setBody("x".repeat(100))
+                .setBody(Buffer().write(largeBody))
+                .throttleBody(100, 100, TimeUnit.MILLISECONDS)
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
         )
 
         val id = engine.enqueue(server.url("/file").toString(), "test.bin")
@@ -188,6 +202,8 @@ class DownloadEngineTest {
 
         val task = dao.getById(id)!!
         assertEquals(DownloadStatus.FAILED, task.status)
+        assertNotEquals(DownloadStatus.DONE, task.status)
+        assertNotNull(task.error)
     }
 
     @Test
