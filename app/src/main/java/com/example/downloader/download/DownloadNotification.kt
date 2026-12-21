@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -118,6 +119,9 @@ object DownloadNotification {
         NotificationManagerCompat.from(context).cancel(notificationId)
     }
 
+    internal fun buildIntentData(taskId: String, action: String): String =
+        "mediaro://task/$taskId/$action"
+
     private fun broadcastIntent(
         context: Context,
         action: String,
@@ -127,6 +131,7 @@ object DownloadNotification {
         val intent = Intent(context, DownloadActionReceiver::class.java).apply {
             this.action = action
             putExtra(DownloadActionReceiver.EXTRA_TASK_ID, taskId)
+            data = Uri.parse(buildIntentData(taskId, action))
         }
         return PendingIntent.getBroadcast(
             context,

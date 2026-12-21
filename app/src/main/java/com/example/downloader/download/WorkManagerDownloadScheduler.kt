@@ -1,5 +1,6 @@
 package com.example.downloader.download
 
+import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 
 class WorkManagerDownloadScheduler(
@@ -10,7 +11,11 @@ class WorkManagerDownloadScheduler(
     override suspend fun schedule(url: String, fileName: String): String {
         val taskId = engine.enqueue(url, fileName)
         val request = DownloadActionReceiver.buildWorkRequest(taskId)
-        workManager.enqueue(request)
+        workManager.enqueueUniqueWork(
+            DownloadActionReceiver.tagFor(taskId),
+            ExistingWorkPolicy.KEEP,
+            request
+        )
         return taskId
     }
 }

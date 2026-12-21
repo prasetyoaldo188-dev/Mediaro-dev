@@ -3,8 +3,12 @@ package com.example.downloader.download
 import com.example.downloader.data.DownloadDao
 import com.example.downloader.data.DownloadStatus
 import com.example.downloader.data.DownloadTask
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -18,6 +22,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 class DownloadEngineTest {
 
@@ -133,8 +139,82 @@ class DownloadEngineTest {
         assertEquals(DownloadStatus.PAUSED, task.status)
     }
 
+    @Test
+    fun run_truncatedDownload_marksFailedWithTruncatedError() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Length", "1000")
+                .setBody("only 100 bytes")
+        )
+
+        val id = engine.enqueue(server.url("/file").toString(), "test.bin")
+        engine.run(id)
+
+        val task = dao.getById(id)!!
+        assertEquals(DownloadStatus.FAILED, task.status)
+        assertNotNull(task.error)
+        assertTrue(task.error!!.contains("truncated"))
+    }
+
+    @Test
+    fun run_chunkedUnknownContentLength_marksDone() = runTest {
+        val content = "chunked content ".repeat(50)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setChunkedBody(content, 16)
+        )
+
+        val id = engine.enqueue(server.url("/file").toString(), "test.bin")
+        engine.run(id)
+
+        val task = dao.getById(id)!!
+        assertEquals(DownloadStatus.DONE, task.status)
+        assertEquals(content.length.toLong(), task.bytesDownloaded)
+    }
+
+    @Test
+    fun run_truncatedAbort_doesNotMarkDone() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Length", "10000")
+                .setBody("x".repeat(100))
+        )
+
+        val id = engine.enqueue(server.url("/file").toString(), "test.bin")
+        engine.run(id)
+
+        val task = dao.getById(id)!!
+        assertEquals(DownloadStatus.FAILED, task.status)
+    }
+
+    @Test
+    fun pauseDuringDownload_abortsTransfer() = runBlocking {
+        val content = "a".repeat(32 * 1024)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(content)
+                .throttleBody(4096, 300, TimeUnit.MILLISECONDS)
+        )
+
+        val id = engine.enqueue(server.url("/file").toString(), "test.bin")
+        val job = launch(Dispatchers.IO) {
+            engine.run(id)
+        }
+        delay(800)
+        engine.pause(id)
+        job.join()
+
+        val task = dao.getById(id)!!
+        assertEquals(DownloadStatus.PAUSED, task.status)
+        assertTrue(task.bytesDownloaded < task.totalBytes)
+    }
+
     private class FakeDownloadDao : DownloadDao {
-        private val store = mutableMapOf<String, DownloadTask>()
+        private val store = ConcurrentHashMap<String, DownloadTask>()
         private val _all = MutableStateFlow<List<DownloadTask>>(emptyList())
 
         override suspend fun insert(task: DownloadTask) {

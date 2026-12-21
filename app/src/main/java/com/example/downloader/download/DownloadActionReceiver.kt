@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -40,7 +41,11 @@ class DownloadActionReceiver : BroadcastReceiver() {
                     ACTION_RESUME -> {
                         engine.resume(taskId)
                         DownloadNotification.cancelFinal(context, finalId)
-                        wm.enqueue(buildWorkRequest(taskId))
+                        wm.enqueueUniqueWork(
+                            tagFor(taskId),
+                            ExistingWorkPolicy.KEEP,
+                            buildWorkRequest(taskId)
+                        )
                     }
                     ACTION_CANCEL -> {
                         engine.cancel(taskId)

@@ -122,8 +122,15 @@ class DownloadEngine(
 
                         val nowMs = now()
                         if (nowMs - lastUpdate >= 500) {
+                            val latest = dao.getById(task.id)
+                            if (latest?.status == DownloadStatus.PAUSED ||
+                                latest?.status == DownloadStatus.FAILED
+                            ) {
+                                return
+                            }
                             dao.update(
                                 task.copy(
+                                    status = DownloadStatus.RUNNING,
                                     bytesDownloaded = total,
                                     totalBytes = totalBytes,
                                     updatedAt = nowMs
@@ -133,11 +140,24 @@ class DownloadEngine(
                         }
                     }
 
+                    if (totalBytes > 0 && total < totalBytes) {
+                        dao.update(
+                            task.copy(
+                                status = DownloadStatus.FAILED,
+                                error = "download truncated: expected $totalBytes bytes, got $total",
+                                bytesDownloaded = total,
+                                totalBytes = totalBytes,
+                                updatedAt = now()
+                            )
+                        )
+                        return
+                    }
+
                     dao.update(
                         task.copy(
+                            status = DownloadStatus.DONE,
                             bytesDownloaded = total,
                             totalBytes = totalBytes,
-                            status = DownloadStatus.DONE,
                             updatedAt = now()
                         )
                     )
