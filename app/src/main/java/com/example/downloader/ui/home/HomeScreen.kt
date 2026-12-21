@@ -1,5 +1,7 @@
 package com.example.downloader.ui.home
 
+import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,8 +39,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +72,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +85,9 @@ import com.example.downloader.data.DownloadStatus
 import com.example.downloader.data.DownloadTask
 import com.example.downloader.domain.Platform
 import com.example.downloader.domain.UrlValidationResult
+import com.example.downloader.ui.device.DeviceCapability
 import com.example.downloader.ui.glass.GlassSurface
+import com.example.downloader.ui.theme.glassCard
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
@@ -236,10 +241,8 @@ fun HomeScreen(
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = bottomPadding.calculateBottomPadding())
+                .padding(top = 64.dp, bottom = bottomPadding.calculateBottomPadding())
         ) {
-            Spacer(modifier = Modifier.height(72.dp))
-
             Column(modifier = Modifier.padding(horizontal = 14.dp)) {
                 PlatformSection(
                     selectedPlatform = selectedPlatform,
@@ -330,6 +333,7 @@ private fun PlatformSection(
     onPlatformSelected: (Platform) -> Unit,
     onClearPlatform: () -> Unit
 ) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom
@@ -368,7 +372,17 @@ private fun PlatformSection(
                 meta = metaOf(platform),
                 active = platform in ACTIVE_PLATFORMS,
                 selected = selectedPlatform == platform,
-                onClick = { onPlatformSelected(platform) }
+                onClick = {
+                    if (platform in ACTIVE_PLATFORMS) {
+                        onPlatformSelected(platform)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Platform ini segera hadir",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             )
         }
         item(key = "more") {
@@ -394,11 +408,19 @@ private fun PlatformCard(
 ) {
     val shape = RoundedCornerShape(19.dp)
     val borderWidth = if (selected) 2.dp else 1.dp
-    val borderColor = when {
+    val context = LocalContext.current
+    val motionScale = remember { DeviceCapability.motionScale(context) }
+    val animDuration = (250 * motionScale).toInt()
+    val targetBorderColor = when {
         selected -> MaterialTheme.colorScheme.primary
         active -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
         else -> MaterialTheme.colorScheme.outline
     }
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = animDuration),
+        label = "platformBorderColor"
+    )
 
     Box(
         modifier = Modifier
@@ -417,9 +439,7 @@ private fun PlatformCard(
                     Modifier
                 }
             )
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-            .border(borderWidth, borderColor, shape)
+            .glassCard(shape = shape, borderColor = borderColor, borderWidth = borderWidth)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -469,8 +489,7 @@ private fun MorePlatformCard(onClick: () -> Unit) {
         modifier = Modifier
             .width(130.dp)
             .height(130.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
+            .glassCard(shape = shape, borderColor = Color.Transparent)
             .dashedBorder(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                 radius = 19.dp
@@ -525,9 +544,10 @@ private fun SelectedPlatformChip(label: String, onClear: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.055f))
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), shape)
+            .glassCard(
+                shape = shape,
+                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+            )
             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -636,20 +656,23 @@ private fun LinkSection(
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
-        Button(
+        GradientButton(
             onClick = onSearch,
             modifier = Modifier.height(48.dp),
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            enabled = validation is UrlValidationResult.Valid &&
+                scrapeState !is ScrapeState.Loading
         ) {
             Text(
                 text = HomeText.SEARCH,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = if (validation is UrlValidationResult.Valid &&
+                    scrapeState !is ScrapeState.Loading
+                ) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
+                }
             )
         }
     }
@@ -944,9 +967,7 @@ private fun RecentRow(task: DownloadTask) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(17.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(17.dp))
+            .glassCard(shape = RoundedCornerShape(17.dp))
             .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -995,6 +1016,33 @@ private fun statusText(task: DownloadTask): String {
         DownloadStatus.DONE -> HomeText.STATUS_DONE
         DownloadStatus.FAILED -> HomeText.STATUS_FAILED
         else -> HomeText.STATUS_PENDING
+    }
+}
+
+@Composable
+private fun GradientButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    val gradient = Brush.linearGradient(
+        colors = listOf(Color(0xFF8BE5D7), Color(0xFF63D9C7), Color(0xFF89BDFA))
+    )
+    val alpha = if (enabled) 1f else 0.4f
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(15.dp))
+            .background(brush = gradient, alpha = alpha)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            content = content
+        )
     }
 }
 

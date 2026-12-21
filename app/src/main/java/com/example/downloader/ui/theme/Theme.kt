@@ -1,13 +1,23 @@
 package com.example.downloader.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val DarkColors = darkColorScheme(
@@ -88,6 +98,29 @@ private val AppTypography = Typography(
         lineHeight = 15.sp
     )
 )
+
+@Composable
+fun Modifier.glassCard(
+    shape: Shape = RoundedCornerShape(19.dp),
+    borderColor: Color = Color(0x29E1EFF1),
+    borderWidth: Dp = 1.dp
+): Modifier {
+    val sf = Color(0xDB272C32)
+    val g1 = Color(0x2BEEF6F7)
+    val g2 = Color(0x11DCE8EB)
+    return this
+        .clip(shape)
+        .background(sf, shape)
+        .background(
+            brush = Brush.linearGradient(
+                colors = listOf(g1, g2),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+            ),
+            shape = shape
+        )
+        .border(borderWidth, borderColor, shape)
+}
 
 @Composable
 fun UniversalDownloaderTheme(

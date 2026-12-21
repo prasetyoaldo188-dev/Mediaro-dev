@@ -40,9 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.downloader.ui.device.DeviceCapability
 import com.example.downloader.ui.glass.GlassSurface
 import dev.chrisbanes.haze.HazeState
 
@@ -82,9 +84,16 @@ fun FloatingNavBar(
         ) {
             val tabWidth = maxWidth / NAV_ITEMS.size
             val activeIndex = NAV_ITEMS.indexOfFirst { it.tab == current }.coerceAtLeast(0)
+            val context = LocalContext.current
+            val motionScale = remember {
+                DeviceCapability.motionScale(context)
+            }
             val indicatorOffset by animateDpAsState(
                 targetValue = tabWidth * activeIndex.toFloat(),
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                animationSpec = tween(
+                    durationMillis = (300 * motionScale).toInt(),
+                    easing = FastOutSlowInEasing
+                ),
                 label = "indicatorOffset"
             )
 
@@ -130,15 +139,20 @@ private fun NavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val motionScale = remember {
+        DeviceCapability.motionScale(context)
+    }
+    val animDuration = (200 * motionScale).toInt()
     val contentColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = tween(durationMillis = animDuration),
         label = "navContentColor"
     )
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1.08f else 1f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = animDuration, easing = FastOutSlowInEasing),
         label = "navIconScale"
     )
     val interaction = remember { MutableInteractionSource() }

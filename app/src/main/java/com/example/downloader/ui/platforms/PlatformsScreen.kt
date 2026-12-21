@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.downloader.domain.Platform
 import com.example.downloader.ui.glass.GlassSurface
+import com.example.downloader.ui.theme.glassCard
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
@@ -189,13 +190,10 @@ private fun PlatformCard(
     Column(
         modifier = modifier
             .heightIn(min = 116.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-            .border(
-                1.dp,
-                if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                else MaterialTheme.colorScheme.outline,
-                shape
+            .glassCard(
+                shape = shape,
+                borderColor = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                else MaterialTheme.colorScheme.outline
             )
             .clickable(enabled = active, onClick = onClick)
             .padding(11.dp)

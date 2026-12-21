@@ -2,6 +2,8 @@ package com.example.downloader.ui.downloads
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +61,9 @@ import androidx.compose.ui.unit.sp
 import com.example.downloader.data.DownloadStatus
 import com.example.downloader.data.DownloadTask
 import com.example.downloader.download.DownloadActionReceiver
+import com.example.downloader.ui.device.DeviceCapability
 import com.example.downloader.ui.glass.GlassSurface
+import com.example.downloader.ui.theme.glassCard
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
@@ -230,19 +234,26 @@ private fun FilterChip(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(99.dp)
+    val context = LocalContext.current
+    val motionScale = remember { DeviceCapability.motionScale(context) }
+    val animDuration = (200 * motionScale).toInt()
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f),
+        animationSpec = tween(durationMillis = animDuration),
+        label = "filterChipBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
+        else MaterialTheme.colorScheme.outline,
+        animationSpec = tween(durationMillis = animDuration),
+        label = "filterChipBorder"
+    )
     Row(
         modifier = Modifier
             .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f)
-            )
-            .border(
-                1.dp,
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
-                else MaterialTheme.colorScheme.outline,
-                shape
-            )
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -323,9 +334,7 @@ private fun DownloadRow(task: DownloadTask) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(17.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(17.dp))
+            .glassCard(shape = RoundedCornerShape(17.dp))
             .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
