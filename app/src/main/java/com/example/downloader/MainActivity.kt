@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +71,10 @@ class MainActivity : ComponentActivity() {
 
                     val hazeState = remember { HazeState() }
                     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+
+                    BackHandler(enabled = currentScreen != AppScreen.Home) {
+                        currentScreen = AppScreen.Home
+                    }
 
                     val homeViewModel: HomeViewModel = viewModel(
                         factory = HomeViewModelFactory(

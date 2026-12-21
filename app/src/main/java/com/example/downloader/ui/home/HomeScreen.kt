@@ -1,5 +1,7 @@
 package com.example.downloader.ui.home
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -33,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -71,11 +74,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -84,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import com.example.downloader.data.DownloadStatus
 import com.example.downloader.data.DownloadTask
 import com.example.downloader.domain.Platform
+import com.example.downloader.domain.SupportedPlatforms
 import com.example.downloader.domain.UrlValidationResult
 import com.example.downloader.ui.device.DeviceCapability
 import com.example.downloader.ui.glass.GlassSurface
@@ -121,7 +125,7 @@ private object HomeText {
     const val SUCCESS_TITLE = "Success"
     const val SUCCESS_SUFFIX = " items"
     const val RECENT_TITLE = "Aktivitas terbaru"
-    const val ALL = "Semua"
+    const val DOWNLOADS = "Unduhan"
     const val EMPTY_RECENT_TITLE = "Belum ada aktivitas"
     const val EMPTY_RECENT_SUBTITLE = "Unduhan pertamamu akan muncul di sini."
     const val STATUS_RUNNING_PREFIX = "Berjalan · "
@@ -162,6 +166,18 @@ private val FEATURED_PLATFORMS = listOf(
 private fun metaOf(platform: Platform?): PlatformMeta =
     platform?.let { PLATFORM_META[it] }
         ?: PlatformMeta(Platform.UNKNOWN, HomeText.UNKNOWN_PLATFORM, "?", Color(0xFF929CA6))
+
+private fun effectivePlatformFor(selected: Platform?, detected: Platform?): Platform? = when {
+    selected != null && detected != null &&
+        detected != Platform.UNKNOWN && detected != selected -> null
+    selected != null -> selected
+    detected != null && detected != Platform.UNKNOWN -> detected
+    else -> null
+}
+
+private fun isPlatformConflict(selected: Platform?, detected: Platform?): Boolean =
+    selected != null && detected != null &&
+        detected != Platform.UNKNOWN && detected != selected
 
 private val LogoDroplet: ImageVector = ImageVector.Builder(
     name = "MediaRoDroplet",
@@ -223,7 +239,9 @@ fun HomeScreen(
     val scrapeState by viewModel.scrapeState.collectAsState()
     val recentDownloads by viewModel.recentDownloads.collectAsState()
 
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val effectivePlatform = effectivePlatformFor(selectedPlatform, detectedPlatform)
+    val isConflict = isPlatformConflict(selectedPlatform, detectedPlatform)
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -259,9 +277,25 @@ fun HomeScreen(
                     validation = validation,
                     detectedPlatform = detectedPlatform,
                     scrapeState = scrapeState,
+                    effectivePlatform = effectivePlatform,
+                    isConflict = isConflict,
                     onUrlChange = viewModel::onUrlChange,
-                    onPaste = { clipboard.getText()?.text?.let(viewModel::onUrlChange) },
-                    onSearch = viewModel::onDownloadClick
+                    onPaste = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        val clip = clipboard?.primaryClip
+                        val text = if (clip != null && clip.itemCount > 0) {
+                            clip.getItemAt(0).coerceToText(context)?.toString()
+                        } else {
+                            null
+                        }
+                        if (text.isNullOrBlank()) {
+                            Toast.makeText(context, "Clipboard kosong", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.onUrlChange(text.trim())
+                        }
+                    },
+                    onSearch = viewModel::onDownloadClick,
+                    onClearPlatform = viewModel::clearPlatform
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -587,10 +621,26 @@ private fun LinkSection(
     validation: UrlValidationResult?,
     detectedPlatform: Platform?,
     scrapeState: ScrapeState,
+    effectivePlatform: Platform?,
+    isConflict: Boolean,
     onUrlChange: (String) -> Unit,
     onPaste: () -> Unit,
-    onSearch: () -> Unit
+    onSearch: () -> Unit,
+    onClearPlatform: () -> Unit
 ) {
+    val searchEnabled = validation is UrlValidationResult.Valid &&
+        scrapeState !is ScrapeState.Loading &&
+        effectivePlatform != null &&
+        effectivePlatform != Platform.UNKNOWN &&
+        effectivePlatform in SupportedPlatforms.SET &&
+        !isConflict
+
+    val unsupportedPlatform = validation is UrlValidationResult.Valid &&
+        !isConflict &&
+        effectivePlatform != null &&
+        effectivePlatform != Platform.UNKNOWN &&
+        effectivePlatform !in SupportedPlatforms.SET
+
     Text(
         text = HomeText.LINK_TITLE,
         style = MaterialTheme.typography.titleMedium,
@@ -633,7 +683,14 @@ private fun LinkSection(
                 )
             },
             isError = validation is UrlValidationResult.Invalid,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Go,
+                autoCorrectEnabled = false
+            ),
+            keyboardActions = KeyboardActions(
+                onGo = { if (searchEnabled) onSearch() }
+            ),
             textStyle = MaterialTheme.typography.bodySmall,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
@@ -659,22 +716,28 @@ private fun LinkSection(
         GradientButton(
             onClick = onSearch,
             modifier = Modifier.height(48.dp),
-            enabled = validation is UrlValidationResult.Valid &&
-                scrapeState !is ScrapeState.Loading
+            enabled = searchEnabled
         ) {
             Text(
                 text = HomeText.SEARCH,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (validation is UrlValidationResult.Valid &&
-                    scrapeState !is ScrapeState.Loading
-                ) {
+                color = if (searchEnabled) {
                     MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
                 }
             )
         }
+    }
+
+    if (unsupportedPlatform) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Platform ${metaOf(effectivePlatform).label} belum tersedia. Saat ini hanya Reddit.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 
     if (url.isNotBlank()) {
@@ -696,6 +759,15 @@ private fun LinkSection(
                         DetectionChip(
                             meta = metaOf(detectedPlatform),
                             text = metaOf(detectedPlatform).label + HomeText.DETECTED_SUFFIX
+                        )
+                    }
+                    if (isConflict && selectedPlatform != null && detectedPlatform != Platform.UNKNOWN) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        ConflictChip(
+                            text = "URL ini dari ${metaOf(detectedPlatform).label}, " +
+                                "bukan ${metaOf(selectedPlatform).label}. " +
+                                "Hapus pilihan atau ganti URL.",
+                            onDismiss = onClearPlatform
                         )
                     }
                 }
@@ -728,6 +800,33 @@ private fun LinkSection(
             )
         }
         is ScrapeState.Idle -> Unit
+    }
+}
+
+@Composable
+private fun ConflictChip(text: String, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onDismiss) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = HomeText.CLEAR_SELECTION,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -918,7 +1017,7 @@ private fun RecentSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = HomeText.ALL,
+                text = HomeText.DOWNLOADS,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

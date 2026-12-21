@@ -174,4 +174,68 @@ class HomeViewModelTest {
 
         assertEquals(ScrapeState.Error("boom"), vm.scrapeState.value)
     }
+
+    @Test
+    fun onDownloadClick_conflict_returnsError() = runTest {
+        val provider = FakeProvider(
+            platform = Platform.REDDIT,
+            response = MediaResponse.Success("unused", null, emptyList())
+        )
+        val vm = viewModel(registry = ProviderRegistry(listOf(provider)))
+        vm.onPlatformSelect(Platform.REDDIT)
+        vm.onUrlChange("https://www.tiktok.com/@u/video/1")
+        assertEquals(Platform.TIKTOK, vm.detectedPlatform.value)
+
+        vm.onDownloadClick()
+        val state = vm.scrapeState.value
+        assertTrue(state is ScrapeState.Error)
+        val reason = (state as ScrapeState.Error).reason
+        assertTrue(
+            "Expected conflict message, got: $reason",
+            reason.contains("TikTok") ||
+                reason.contains("conflict") ||
+                reason.contains("bukan")
+        )
+    }
+
+    @Test
+    fun onDownloadClick_unsupportedPlatform_returnsError() = runTest {
+        val provider = FakeProvider(
+            platform = Platform.TIKTOK,
+            response = MediaResponse.Success("unused", null, emptyList())
+        )
+        val vm = viewModel(registry = ProviderRegistry(listOf(provider)))
+        vm.onPlatformSelect(Platform.TIKTOK)
+        vm.onUrlChange("https://www.tiktok.com/@user/video/123")
+        assertTrue(vm.validation.value is UrlValidationResult.Valid)
+        assertEquals(Platform.TIKTOK, vm.detectedPlatform.value)
+
+        vm.onDownloadClick()
+        val state = vm.scrapeState.value
+        assertTrue(state is ScrapeState.Error)
+        val reason = (state as ScrapeState.Error).reason
+        assertTrue(
+            "Expected unsupported platform message, got: $reason",
+            reason.contains("belum tersedia")
+        )
+    }
+
+    @Test
+    fun onUrlChange_afterSuccess_resetsState() = runTest {
+        val provider = FakeProvider(
+            response = MediaResponse.Success(
+                title = "Reddit post",
+                thumbnailUrl = null,
+                items = listOf(mediaItem("https://cdn.example.com/a.mp4"))
+            )
+        )
+        val vm = viewModel(registry = ProviderRegistry(listOf(provider)))
+        vm.onUrlChange("https://www.reddit.com/r/x/comments/abc")
+        vm.onDownloadClick()
+        advanceUntilIdle()
+        assertTrue(vm.scrapeState.value is ScrapeState.Success)
+
+        vm.onUrlChange("https://www.reddit.com/r/x/comments/def")
+        assertEquals(ScrapeState.Idle, vm.scrapeState.value)
+    }
 }

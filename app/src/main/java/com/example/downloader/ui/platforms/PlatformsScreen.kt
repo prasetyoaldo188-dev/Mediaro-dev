@@ -1,5 +1,6 @@
 package com.example.downloader.ui.platforms
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +80,8 @@ fun PlatformsScreen(
     hazeState: HazeState,
     bottomPadding: PaddingValues = PaddingValues(96.dp)
 ) {
+    val context = LocalContext.current
+
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -130,10 +134,21 @@ fun PlatformsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowItems.forEach { meta ->
+                            val active = meta.platform in ACTIVE_PLATFORMS
                             PlatformCard(
                                 meta = meta,
-                                active = meta.platform in ACTIVE_PLATFORMS,
-                                onClick = { onPlatformSelected(meta.platform) },
+                                active = active,
+                                onClick = {
+                                    if (active) {
+                                        onPlatformSelected(meta.platform)
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            "Platform ini segera hadir",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -195,7 +210,7 @@ private fun PlatformCard(
                 borderColor = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                 else MaterialTheme.colorScheme.outline
             )
-            .clickable(enabled = active, onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(11.dp)
     ) {
         PlatformBadge(meta = meta)
